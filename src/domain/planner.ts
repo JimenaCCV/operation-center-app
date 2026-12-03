@@ -30,6 +30,10 @@ export interface SessionPlan {
   totalMin: number;
   /** Pasos pendientes que no cupieron en esta sesión. */
   remaining: number;
+  /** true si la sesión dura más que el tiempo disponible (solo pasa con el primer paso, ver planSession). */
+  overBudget: boolean;
+  /** Minutos que la sesión excede el tiempo disponible; 0 si cabe. */
+  overMin: number;
 }
 
 /**
@@ -38,7 +42,11 @@ export interface SessionPlan {
  * dentro de cada una, los pasos en su orden.
  * Si el siguiente paso de una actividad no cabe, sigue con otras actividades para llenar el tiempo,
  * pero sin saltarse pasos de la misma actividad.
- * Siempre incluye al menos un paso, aunque exceda el tiempo: empezar es lo que importa.
+ *
+ * Política de sobretiempo (opción B de la retroalimentación del E2): si el primer paso por sí solo
+ * no cabe, se propone igual como paso de arranque, pero la sesión se marca con overBudget = true
+ * y overMin = minutos de más. Ningún otro paso se agrega si excede el tiempo, así que el sobretiempo
+ * solo puede venir de ese primer paso. El cliente debe avisarlo (el front sugiere dividir el paso).
  */
 export function planSession(activities: PlannableActivity[], minutes: number): SessionPlan {
   const open = activities
@@ -66,5 +74,6 @@ export function planSession(activities: PlannableActivity[], minutes: number): S
     });
     total += s.estimateMin;
   }
-  return { steps, totalMin: total, remaining: pending.length - steps.length };
+  const overMin = Math.max(0, total - minutes);
+  return { steps, totalMin: total, remaining: pending.length - steps.length, overBudget: overMin > 0, overMin };
 }

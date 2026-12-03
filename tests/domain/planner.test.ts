@@ -35,10 +35,16 @@ describe("planSession", () => {
     expect(plan.steps.map((s) => s.stepId)).toEqual(["a1"]);
   });
 
-  it("siempre incluye al menos un paso aunque exceda el tiempo", () => {
+  it("si el primer paso no cabe lo propone como arranque, pero marca el sobretiempo", () => {
     const plan = planSession([act("a", 1, [step("a1", 90)])], 10);
     expect(plan.steps).toHaveLength(1);
     expect(plan.totalMin).toBe(90);
+    expect(plan).toMatchObject({ overBudget: true, overMin: 80 });
+  });
+
+  it("una sesión que cabe (aunque llene el tiempo justo) no se marca como sobretiempo", () => {
+    expect(planSession([act("a", 1, [step("a1", 10), step("a2", 20)])], 30)).toMatchObject({ totalMin: 30, overBudget: false, overMin: 0 });
+    expect(planSession([act("a", 1, [step("a1", 10)])], 30)).toMatchObject({ overBudget: false, overMin: 0 });
   });
 
   it("ignora pasos hechos y actividades cerradas", () => {
@@ -50,7 +56,7 @@ describe("planSession", () => {
   });
 
   it("con nada pendiente devuelve un plan vacío", () => {
-    expect(planSession([], 30)).toEqual({ steps: [], totalMin: 0, remaining: 0 });
+    expect(planSession([], 30)).toEqual({ steps: [], totalMin: 0, remaining: 0, overBudget: false, overMin: 0 });
   });
 
   it("calcula en qué minuto empieza cada paso", () => {

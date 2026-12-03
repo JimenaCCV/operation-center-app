@@ -3,19 +3,19 @@
 > jest --runInBand
 
 PASS tests/api/edit-delete.test.ts
-PASS tests/api/activities.test.ts
-PASS tests/api/list-and-plan.test.ts
-PASS tests/api/auth.test.ts
 PASS tests/api/summary.test.ts
-PASS tests/middleware/rate-limit.test.ts
+PASS tests/api/list-and-plan.test.ts
+PASS tests/api/activities.test.ts
+PASS tests/api/auth.test.ts
 PASS tests/middleware/error.test.ts
+PASS tests/middleware/rate-limit.test.ts
+PASS tests/domain/planner.test.ts
+PASS tests/domain/status-urgency.test.ts
 PASS tests/domain/status-edit.test.ts
 PASS tests/domain/summary.test.ts
-PASS tests/domain/status-urgency.test.ts
-PASS tests/domain/planner.test.ts
 
 Test Suites: 11 passed, 11 total
-Tests:       120 passed, 120 total
+Tests:       122 passed, 122 total
 Snapshots:   0 total
-Time:        3.473 s, estimated 82 s
+Time:        4.254 s, estimated 7 s
 Ran all test suites.

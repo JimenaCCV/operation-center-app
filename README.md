@@ -151,10 +151,10 @@ Todas las rutas cuelgan de `/api`. Las marcadas con 🔒 requieren `Authorizatio
 | PATCH ☆ | `/api/activities/:id/steps/:stepId` 🔒 | Marcar/desmarcar (`done`) y, ahora también, editar `text` y `estimateMin` | 200, 400, 401, 404, 409 |
 | DELETE ★ | `/api/activities/:id/steps/:stepId` 🔒 | Quitar un paso | 200, 401, 404, 409 |
 | GET | `/api/activities` 🔒 | Listar con filtros `course`, `status`, `urgency`, `limit`, `offset` | 200, 400, 401 |
-| GET | `/api/plan?minutes=N` 🔒 | Plan de sesión para N minutos | 200, 400, 401 |
+| GET | `/api/plan?minutes=N` 🔒 | Plan de sesión para N minutos (con `overBudget` y `overMin` si el primer paso no cabe) | 200, 400, 401 |
 | GET ★ | `/api/summary` 🔒 | Resumen de carga del usuario | 200, 401 |
 
-Una actividad ajena, inexistente o con id mal formado siempre responde 404. Un body vacío o solo con campos desconocidos en los PATCH responde 400. `dueAt` acepta texto ISO 8601 o número (y `null` en el PATCH); `true`, `false` o un arreglo responden 400.
+Una actividad ajena, inexistente o con id mal formado siempre responde 404. Un body vacío o solo con campos desconocidos en los PATCH responde 400. `dueAt` acepta texto ISO 8601 o número; `true`, `false` o un arreglo responden 400. **Contrato de `null`:** al crear (`POST`), «sin fecha» se expresa omitiendo `dueAt`, y `dueAt: null` es una entrada inválida (400, nunca se guarda como 1970-01-01). En el `PATCH`, `null` significa «quitar la fecha». Así ninguna actividad queda vencida por una fecha que nadie pidió.
 
 Errores comunes a todas las rutas: JSON mal formado → 400, body de más de 100 kb → 413, charset o `Content-Encoding` no soportado → 415, ruta o método inexistente → 404, error interno → 500 con mensaje genérico (sin stack). Siempre en el formato `{ "error": { "message", "details?" } }`.
 
@@ -205,15 +205,19 @@ curl 'http://localhost:3000/api/plan?minutes=25' -H "Authorization: Bearer $TOKE
     }
   ],
   "totalMin": 20,
-  "remaining": 1
+  "remaining": 1,
+  "overBudget": false,
+  "overMin": 0
 }
 ```
+
+**Política de sobretiempo.** Si el primer paso por sí solo no cabe en los minutos pedidos, la API lo propone igual como paso de arranque, pero marca la sesión con `overBudget: true` y `overMin` (los minutos de más). Por ejemplo, con 10 minutos y un paso de 90 responde `totalMin: 90`, `overBudget: true` y `overMin: 80`. Ningún otro paso se agrega si excede el tiempo, así que el sobretiempo solo puede venir de ese primer paso. El front lo avisa en color de advertencia («Este paso dura 1 h 30 min y excede tus 10 min por 1 h 20 min. Tómalo como arranque o divídelo en pasos más cortos.») y no lo presenta como si cupiera.
 
 ## Reglas de dominio
 
 - **Urgencia** (por fecha de entrega): `vencida` (ya pasó), `critica` (< 24 h), `pronto` (< 72 h), `holgada`, `sin_fecha`.
 - **Estado** (se deriva de los pasos): todos hechos -> `lista`; algunos -> `en_curso`. Una actividad `entregada` o `cancelada` nunca se reabre.
-- **Plan de sesión**: ordena por fecha de entrega (sin fecha, al final), respeta el orden de los pasos de cada actividad y llena el tiempo con pasos de otras actividades cuando el siguiente no cabe. Siempre incluye al menos un paso.
+- **Plan de sesión**: ordena por fecha de entrega (sin fecha, al final), respeta el orden de los pasos de cada actividad y llena el tiempo con pasos de otras actividades cuando el siguiente no cabe. Siempre incluye al menos un paso; si ese primer paso excede el tiempo, la sesión se marca con `overBudget` y `overMin` (ver «Política de sobretiempo»).
 
 Entregable 2 (`src/domain/status.ts` y `src/domain/summary.ts`, funciones puras probadas con Jest):
 
@@ -227,7 +231,7 @@ Entregable 2 (`src/domain/status.ts` y `src/domain/summary.ts`, funciones puras 
 
 ```bash
 docker compose up -d        # MongoDB para las pruebas de API (o define MONGODB_TEST_URI)
-npm test                    # 11 suites, 120 pruebas
+npm test                    # 11 suites, 122 pruebas
 npm run test:verbose        # con el nombre de cada prueba
 npm run test:coverage       # cobertura de src/domain
 ```
@@ -235,8 +239,8 @@ npm run test:coverage       # cobertura de src/domain
 - **Herramientas:** Jest 29 con ts-jest, supertest para las rutas y una base MongoDB de prueba (`op-jccv-test`) que se vacía al inicio y al final de cada archivo. Los archivos corren en serie (`--runInBand`) porque comparten esa base.
 - **Feature seleccionada para testing:** Feature 4, *edición, cierre y borrado de actividades y pasos*. Tiene 48 casos con ID: 10 de happy path (HP), 19 de error (ER) y 19 de borde (ED). Están en `tests/domain/status-edit.test.ts` y `tests/api/edit-delete.test.ts`. La tabla completa está en [`evidencia/CASOS-F4.md`](evidencia/CASOS-F4.md).
 - Para correr solo la feature: `npx jest --runInBand --verbose tests/domain/status-edit.test.ts tests/api/edit-delete.test.ts`.
-- **Regresión:** antes de la migración, vitest daba 105 pruebas en 10 archivos ([`evidencia/vitest-antes.txt`](evidencia/vitest-antes.txt)). Las mismas 105 pasan en Jest ([`evidencia/jest-regresion.txt`](evidencia/jest-regresion.txt)). Después se agregaron 15: 9 de la feature 4, 1 del defecto de `dueAt` en `POST /api/activities` y 5 de errores globales.
-- **Cobertura de `src/domain`:** 98.26 % de sentencias y 90 % de ramas ([`evidencia/jest-cobertura.txt`](evidencia/jest-cobertura.txt)).
+- **Regresión:** antes de la migración, vitest daba 105 pruebas en 10 archivos ([`evidencia/vitest-antes.txt`](evidencia/vitest-antes.txt)). Las mismas 105 pasan en Jest ([`evidencia/jest-regresion.txt`](evidencia/jest-regresion.txt)). Después se agregaron 15: 9 de la feature 4, 1 del defecto de `dueAt` en `POST /api/activities` y 5 de errores globales. Al atender la retroalimentación del E2 se agregaron 2 más, de la política de sobretiempo del plan (`overBudget`/`overMin`): una en el dominio y una en la API. En total son 122.
+- **Cobertura de `src/domain`:** 98.27 % de sentencias y 90 % de ramas ([`evidencia/jest-cobertura.txt`](evidencia/jest-cobertura.txt)).
 
 ## Demo en video
 
@@ -249,6 +253,12 @@ VIDEO_URL_PENDIENTE
 - Cada consulta de actividades filtra por dueño: la actividad de otra persona responde 404.
 - Entradas validadas con zod; `.env` está en `.gitignore`.
 - Límite de intentos por IP en login (solo fallidos) y registro con `express-rate-limit`: 429 con `Retry-After`. El contador vive en memoria del proceso: se reinicia al reiniciar el servidor y no se comparte entre varias instancias.
+- **Sesión en el front:** el JWT se guarda en `localStorage`. Es una decisión consciente para esta versión, porque es simple y la API no usa cookies, así que no hay riesgo de CSRF. El costo es que, si alguien lograra ejecutar un script en el origen (XSS), podría leer el token. Para reducir ese riesgo, el front no renderiza HTML crudo (no usa `dangerouslySetInnerHTML`; React escapa todo el texto) y el token expira (`JWT_EXPIRES_IN`, 1 h por defecto). La mejora prevista es una cookie `HttpOnly` + `Secure` + `SameSite` con protección CSRF.
+
+## Limitaciones conocidas y antes de desplegar
+
+- **Límite de intentos detrás de un proxy:** hoy la IP se toma de la conexión directa, sin `trust proxy`. Detrás de un proxy o balanceador, todos los usuarios podrían compartir la IP del proxy. Antes de desplegar hay que configurar `app.set("trust proxy", <saltos>)` con los proxies confiables, ensayar con las cabeceras reales (`X-Forwarded-For`) y, si hay más de una instancia, usar un store compartido (por ejemplo Redis) para los contadores.
+- **Cambios concurrentes sobre una misma actividad:** editar datos y pasos sigue el patrón leer, modificar y `save()`. Mongoose solo envía los campos modificados, pero no hay control de versión explícito ni una prueba con dos peticiones simultáneas. El caso de riesgo es el estado derivado: si dos peticiones marcan pasos distintos al mismo tiempo, cada una recalcula `status` con la versión que leyó y el estado podría quedar desactualizado (por ejemplo `en_curso` con todos los pasos hechos) hasta la siguiente modificación. El riesgo es bajo porque solo el dueño puede modificar su actividad. La política prevista es un **rechazo controlado**: activar `optimisticConcurrency` en el esquema, responder **409** ante un conflicto de versión y que el cliente vuelva a cargar y reintente.
 
 ## Front
 

@@ -57,6 +57,9 @@ export interface SessionPlan {
   steps: PlannedStep[];
   totalMin: number;
   remaining: number;
+  /** La sesión excede el tiempo disponible: el primer paso solo ya no cabe. */
+  overBudget: boolean;
+  overMin: number;
 }
 
 export interface Summary {
