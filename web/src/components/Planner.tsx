@@ -45,10 +45,12 @@ export function Planner({ refreshKey }: { refreshKey: number }) {
   if (plan) {
     if (plan.steps.length === 0) note = "No tienes pasos pendientes. Buen trabajo.";
     else if (minutes >= 1440) note = `Sesión completa: unos ${duration(plan.totalMin)} en total. Haz una pausa corta a la mitad.`;
+    else if (plan.overBudget)
+      note = plan.remaining > 0 ? pendingNote(plan.remaining) : "";
     else
       note =
         `Unos ${duration(plan.totalMin)} de trabajo.` +
-        (plan.remaining > 0 ? ` Quedan ${plan.remaining} paso${plan.remaining > 1 ? "s" : ""} para otra sesión.` : " Con esto terminas.");
+        (plan.remaining > 0 ? ` ${pendingNote(plan.remaining)}` : " Con esto terminas.");
   }
 
   return (
@@ -74,7 +76,17 @@ export function Planner({ refreshKey }: { refreshKey: number }) {
           ))}
         </ol>
       )}
+      {plan && plan.overBudget && plan.steps[0] && (
+        <p className="over" role="status">
+          Este paso dura {duration(plan.steps[0].estimateMin)} y excede tus {duration(minutes)} por {duration(plan.overMin)}. Tómalo como
+          arranque o divídelo en pasos más cortos.
+        </p>
+      )}
       {note && <p className="note">{note}</p>}
     </section>
   );
+}
+
+function pendingNote(n: number): string {
+  return n === 1 ? "Queda 1 paso para otra sesión." : `Quedan ${n} pasos para otra sesión.`;
 }

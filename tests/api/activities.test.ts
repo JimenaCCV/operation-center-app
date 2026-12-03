@@ -42,11 +42,15 @@ describe("POST /api/activities", () => {
     expect((await createActivity(token, { title: "A", steps: [{ text: "" }] })).status).toBe(400);
   });
 
-  it("dueAt booleano o arreglo → 400 (antes se guardaba como 1970-01-01)", async () => {
+  it("dueAt booleano, arreglo o null → 400 (antes se guardaba como 1970-01-01)", async () => {
     const { token } = await registerAndLogin();
-    for (const dueAt of [true, false, ["2026-12-01"]]) {
+    for (const dueAt of [true, false, ["2026-12-01"], null]) {
       expect((await createActivity(token, { title: "x", dueAt })).status).toBe(400);
     }
+    // Sin fecha se expresa omitiendo el campo.
+    const res = await createActivity(token, { title: "sin fecha" });
+    expect(res.status).toBe(201);
+    expect(res.body.activity.dueAt).toBeNull();
   });
 
   it("el dueño siempre es quien tiene el token, aunque mande otro owner en el body", async () => {

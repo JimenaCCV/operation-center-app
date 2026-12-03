@@ -70,7 +70,7 @@ describe("GET /api/plan (plan de sesión)", () => {
     expect(res.status).toBe(200);
     expect(res.body.minutes).toBe(25);
     expect(res.body.steps.map((s: { text: string }) => s.text)).toEqual(["u1", "d1"]);
-    expect(res.body).toMatchObject({ totalMin: 25, remaining: 1 });
+    expect(res.body).toMatchObject({ totalMin: 25, remaining: 1, overBudget: false, overMin: 0 });
     expect(res.body.steps[1]).toMatchObject({ activityTitle: "Después", startsAtMin: 10 });
   });
 
@@ -95,6 +95,16 @@ describe("GET /api/plan (plan de sesión)", () => {
     const { token } = await registerAndLogin();
     const res = await request(app).get("/api/plan?minutes=30").set(bearer(token));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ minutes: 30, steps: [], totalMin: 0, remaining: 0 });
+    expect(res.body).toEqual({ minutes: 30, steps: [], totalMin: 0, remaining: 0, overBudget: false, overMin: 0 });
+  });
+
+  it("si el primer paso no cabe, lo devuelve como arranque con overBudget y overMin (200)", async () => {
+    const { token } = await registerAndLogin();
+    await create(token, { title: "Largo", dueAt: inHours(5), steps: [{ text: "paso largo", estimateMin: 90 }, { text: "otro", estimateMin: 5 }] });
+
+    const res = await request(app).get("/api/plan?minutes=20").set(bearer(token));
+    expect(res.status).toBe(200);
+    expect(res.body.steps.map((s: { text: string }) => s.text)).toEqual(["paso largo"]);
+    expect(res.body).toMatchObject({ minutes: 20, totalMin: 90, remaining: 1, overBudget: true, overMin: 70 });
   });
 });

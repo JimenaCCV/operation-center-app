@@ -77,6 +77,7 @@ textarea { resize: vertical; min-height: 70px; }
 .steps li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: baseline; }
 .steps .t { font: 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.over { color: var(--warn); font-size: 13px; margin: 10px 0 0; }
 
 /* Filtros */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
